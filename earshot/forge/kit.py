@@ -516,12 +516,8 @@ def check(kit, out=None, log=None):
     else renders in memory): {'ok', 'summary', 'problems', 'roles': {role: [take rows]}, 'notes'}"""
     from . import bank, sfx
     try:
-        if isinstance(kit, dict):
-            k = kit
-        else:
-            with open(kit, encoding='utf-8') as fh:
-                k = json.load(fh)
-    except (OSError, json.JSONDecodeError) as e:
+        k = kit if isinstance(kit, dict) else read_json(kit)
+    except (OSError, ValueError) as e:      # no such file, bad JSON, or bytes in no encoding JSON allows
         return {'ok': False, 'summary': f'kit unreadable: {e}', 'problems': [str(e)], 'roles': {}, 'notes': []}
     probs = problems(k)
     if probs:

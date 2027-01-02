@@ -232,6 +232,7 @@ def test_a_kit_file_is_read_as_windows_tools_write_it(tmp_path, encoding):
     f = tmp_path / 'kit.json'
     f.write_text(json.dumps(spec), encoding=encoding)
     assert kit.load(str(f))['roles'] == kit.load(spec)['roles']
+    assert kit.check(str(f))['ok'], kit.check(str(f))['summary']     # the file kit render takes, kit check takes
 
 
 def test_a_kit_file_that_is_not_json_is_one_kit_error(tmp_path):
@@ -242,6 +243,8 @@ def test_a_kit_file_that_is_not_json_is_one_kit_error(tmp_path):
     f.write_bytes(bytes([0x80, 0x81]) + b' is not text in any encoding JSON allows')
     with pytest.raises(kit.KitError, match='not JSON'):
         kit.load(str(f))
+    r = kit.check(str(f))
+    assert not r['ok'] and r['summary'].startswith('kit unreadable') and r['problems']
 
 
 @pytest.mark.parametrize('spec,match', [
