@@ -1222,16 +1222,22 @@ def balance(pending, quiet=()):
 
 
 def sounds(search=None, domain=None, kind=None, family=None):
-    """the catalogue, compact: {'summary', 'sounds': rows}. search: words, ranked as `make` would rank them"""
+    """the catalogue, compact: {'summary', 'sounds': rows}. search: words, ranked as `make` would rank them; when no
+    design answers them the row is the nearest one, and the summary says that it is only that, as `make` does"""
     from .sounds import registry
-    rows = registry.rows(domain=domain, kind=kind, family=family)
+    rows, guess = registry.rows(domain=domain, kind=kind, family=family), False
     if search:
         by = {r['id']: r for r in rows}
-        rows = [by[c['id']] for c in brief.rank(brief.read(search), rows, top=20)]
+        found = brief.rank(brief.read(search), rows, top=20)
+        rows, guess = [by[c['id']] for c in found], not any(c['why'] for c in found)
     lines = [f"{r['id']:<26} {(r['dur_s'] or 0):>5.2f} s  {r['says'][0]}" + (' (loop)' if r['loop'] else '')
              for r in rows]
     fams = sorted({r['id'].split('/')[0] for r in rows})
     head = f'{len(rows)} sounds' + (f' for {search!r}' if search else f' in {len(fams)} families')
+    if guess:
+        where = ', '.join(f'{k} {v}' for k, v in (('domain', domain), ('kind', kind), ('family', family)) if v)
+        head = f'no sound for {search!r}' + (f' in {where}' if where else '') + (
+            f'; {rows[0]["id"]} is only the nearest' if rows else '')
     return {'summary': '\n'.join([head] + lines), 'sounds': rows}
 
 

@@ -489,7 +489,8 @@ step/metal                  0.25 s  a heavy boot step on a metal floor
 
 One line per design: id, usual length, the first of its descriptions, `(loop)` for a loop. The first eleven steps
 are learned (`--json` shows the tag `real`); the last six are invented. `--search` ranks exactly as `make` would (top
-20). `--json` adds every field of a design: kind, all descriptions (`says`), jobs (`uses`), tags, domains, default
+20); when nothing answers the words, the first line says so and names the nearest design (`no sound for 'xylotheque';
+thump/soft is only the nearest`). `--json` adds every field of a design: kind, all descriptions (`says`), jobs (`uses`), tags, domains, default
 pitch, the axes it reads, voice, material, loop, prior. The MCP tool without a filter answers with the families only.
 Kinds: tap, click, tick, pop, note, chime, figure, hit, thud, whoosh, rise, fall, zap, boom, noise, texture, bed,
 pad, stinger, voice, object, music.

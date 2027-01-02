@@ -425,6 +425,18 @@ def test_sounds_filters():
     assert len(steps['summary'].splitlines()) == len(steps['sounds']) + 1
 
 
+def test_sounds_search_without_a_match_says_it_is_only_the_nearest():
+    """make says of a design that no word found that it is only the nearest; the list of a search says it too"""
+    r = sounds(search='xylotheque')
+    assert [s['id'] for s in r['sounds']] == ['thump/soft']
+    assert r['summary'].splitlines()[0] == "no sound for 'xylotheque'; thump/soft is only the nearest"
+    steps = sounds(search='doorbell', family='step')
+    assert steps['summary'].startswith("no sound for 'doorbell' in family step; step/")
+    assert sounds(search='doorbell', family='nope')['summary'] == "no sound for 'doorbell' in family nope"
+    assert sounds(search='doorbell')['summary'].startswith("3 sounds for 'doorbell'\ndoorbell/ring")
+    assert sounds(family='step')['summary'].startswith('17 sounds in 1 families')
+
+
 # ---- the command line
 
 def test_cli_make_sounds_and_pack(tmp_path, capsys, monkeypatch):
