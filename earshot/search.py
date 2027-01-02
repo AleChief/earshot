@@ -129,14 +129,17 @@ def _env_db(x, frame=FRAME):
     return 20 * np.log10(np.maximum(features.frame_rms(x, w), 1e-12))
 
 
-def _refine_start(env1, t, floor):
-    """first 1 ms frame of the attack near onset t (s), so the trim does not clip it"""
-    i0, i1 = max(0, int(t * 1000) - 30), min(len(env1), int(t * 1000) + 30)
-    seg = env1[i0:i1]
-    if not len(seg):
-        return t
-    k = int(np.argmax(seg >= max(floor + 10, seg.max() - 30)))
-    return (i0 + k) / 1000
+def _refine_start(env1, t, floor, stop):
+    """first 1 ms frame of the attack near onset t (s), so the trim does not clip it. The detector's onset is moved back
+    to where the energy starts to rise, which in a noise floor can be up to 0.1 s before the attack: with no attack
+    within 30 ms it is looked for up to 130 ms after t, before the next onset (stop, s); t itself when there is none"""
+    i0, i = max(0, int(t * 1000) - 30), int(t * 1000)
+    for i1 in (i + 30, min(i + 130, int(stop * 1000))):
+        seg = env1[i0:i1]
+        up = np.nonzero(seg >= max(floor + 10, seg.max() - 30))[0] if len(seg) else ()
+        if len(up):
+            return (i0 + int(up[0])) / 1000
+    return t
 
 
 def query_kind(v, query):
@@ -266,7 +269,7 @@ def event_candidates(x, cap=CAP_S, n=MAX_EVENTS):
         pk = f0 + int(np.argmax(seg[:int(0.06 / FRAME) + 1]))
         below = np.nonzero(env[pk:f1] < max(env[pk] - DECAY_DB, floor + 4))[0]
         end = (pk + below[0]) * FRAME + 0.02 if len(below) else nxt
-        st = max(0.0, _refine_start(env1, o, floor) - PRE_ROLL)
+        st = max(0.0, _refine_start(env1, o, floor, nxt) - PRE_ROLL)
         if strokes:
             st = max(st, strokes[-1][1])
         end = min(end, nxt - 0.002 if i + 1 < len(on) else dur, st + cap)
