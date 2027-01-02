@@ -313,6 +313,20 @@ def test_kit_pitch_off_is_reported_by_render_and_check(tmp_path, monkeypatch):
     assert kit.check(k)['ok']
 
 
+@pytest.mark.parametrize('name', ['tap.mp3', 'tap.ogg', 'tap.m4a', 'tap'])
+def test_a_bank_sound_written_to_another_format_says_to_name_a_wav(tmp_path, name):
+    out = tmp_path / 'takes' / name
+    with pytest.raises(mcp_server.ToolFailure, match=f"cannot write '{name}': this writes a 24-bit WAV, name the file"):
+        mcp_server.tool_sfx_render('tap/finger', str(out))
+    assert not out.parent.exists()
+
+
+@pytest.mark.parametrize('name', ['tap.wav', 'TAP.WAV', 'tap.flac', 'tap.aiff'])
+def test_a_bank_sound_is_written_at_24_bits_where_the_format_holds_them(tmp_path, name):
+    mcp_server.tool_sfx_render('tap/finger', str(tmp_path / name))
+    assert sf.info(str(tmp_path / name)).subtype == 'PCM_24'
+
+
 def test_kit_audition(tmp_path):
     r = kit.audition(_tiny(), str(tmp_path / 'aud.wav'), takes=str(tmp_path / 'takes'))
     y, fs = sf.read(str(tmp_path / 'aud.wav'))

@@ -253,7 +253,10 @@ def sfx_list(category=None, kind=None):
 
 
 def write(path, y, sr=SR):
+    """y as 24-bit samples in the format the extension names: wav, or another that holds them (flac, aiff)"""
     import soundfile as sf
+    if not sf.check_format(os.path.splitext(path)[1].lstrip('.').upper(), 'PCM_24'):
+        raise ValueError(f'cannot write {os.path.basename(path)!r}: this writes a 24-bit WAV, name the file .wav')
     d = os.path.dirname(os.path.abspath(path))
     os.makedirs(d, exist_ok=True)
     sf.write(path, np.asarray(y, np.float32), int(sr), subtype='PCM_24')
