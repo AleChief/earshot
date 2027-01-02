@@ -1086,13 +1086,15 @@ def make_set(spec, out=None, theme=None, fmt=None, seed=0, mono=None, lufs=None,
         d = registry.get(cands[0]['id'] if it.get('sound') else twin(b, cands[0]['id']))
         if it.get('loop') is False:
             b['loop'] = False
+        if b.get('dur_max') and b.get('dur') is None and (d.dur or 0) > b['dur_max']:
+            b['dur'] = b['dur_max']     # "under 150 ms": only shortens a design that is longer, as `make` does
         # a thing done in a row is played as `make` plays it ("three knocks, 2 seconds", footsteps, events=4)
         perf = performance(b, d.id, it.get('events')) if it.get('want') or it.get('events') else None
         req = _request(b, theme)
         req.update(spaced(b, d.id, perf, req.get('dur')))
         alone = it.get('lufs') is None and top is None and not d.loop and d.kind not in registry.LOUDEST
         level = None if alone else it.get('lufs', (TOP if top is None else top) + WEIGHT.get(d.kind, -4.0))
-        k = int(it.get('n') or b['n'] or 1)
+        k = int(it.get('n') or takes_asked(b, cands[0]['why'], perf))      # "five coin pickups": five files
         paths = _paths(os.path.join(out, f'{it["name"]}.{fmts[0]}'), k, fmts[0])
         for p in paths:
             claim(p)
