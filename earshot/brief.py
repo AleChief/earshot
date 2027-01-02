@@ -383,8 +383,13 @@ def _numbers(b, text):
         b['dur'] = 0.5
         text = cut(m, text)
     # "ten seconds", "two minutes": a number in words before a unit of time is that number
-    text = re.sub(r'\b(' + '|'.join(w for w in NUMBER_WORDS if ' ' not in w) + r')(?=\s+(?:seconds?|secs?|minutes?)\b)',
+    text = re.sub(r'\b(' + '|'.join(w for w in NUMBER_WORDS if ' ' not in w)
+                  + r')(?=(?:\s+(?:seconds?|secs?|minutes?)|-(?:seconds?|secs?))\b)',
                   lambda m_: str(NUMBER_WORDS[m_.group(1).lower()]), text, flags=re.I)
+    # "a 2-second whoosh", "a 300-ms tap": a length written as an adjective. Minutes and hours stay out: "a 5-minute
+    # timer" is what the sound is for
+    text = re.sub(r'(?<![\w.-])(\d+(?:\.\d+)?)-(?=(?:ms|msec|milliseconds?|secs?|seconds?)\b)', r'\1 ', text,
+                  flags=re.I)
     m = GAP.search(text)
     if m:                                 # "two knocks 200 ms apart": the events' spacing, never the length
         b['gap'] = seconds(m)
