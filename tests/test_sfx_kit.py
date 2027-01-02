@@ -232,6 +232,7 @@ def test_a_kit_file_is_read_as_windows_tools_write_it(tmp_path, encoding):
     f = tmp_path / 'kit.json'
     f.write_text(json.dumps(spec), encoding=encoding)
     assert kit.load(str(f))['roles'] == kit.load(spec)['roles']
+    assert kit.check(str(f))['ok'], kit.check(str(f))['summary']     # the file kit render takes, kit check takes
 
 
 def test_a_kit_file_that_is_not_json_is_one_kit_error(tmp_path):
@@ -242,6 +243,8 @@ def test_a_kit_file_that_is_not_json_is_one_kit_error(tmp_path):
     f.write_bytes(bytes([0x80, 0x81]) + b' is not text in any encoding JSON allows')
     with pytest.raises(kit.KitError, match='not JSON'):
         kit.load(str(f))
+    r = kit.check(str(f))
+    assert not r['ok'] and r['summary'].startswith('kit unreadable') and r['problems']
 
 
 @pytest.mark.parametrize('spec,match', [
@@ -311,6 +314,20 @@ def test_kit_pitch_off_is_reported_by_render_and_check(tmp_path, monkeypatch):
     assert 'pitch_off' in {w['code'] for w in r['roles']['bell'][0]['warnings']}
     monkeypatch.setattr(knobs, 'PITCH_TOL_CENTS', 50)
     assert kit.check(k)['ok']
+
+
+@pytest.mark.parametrize('name', ['tap.mp3', 'tap.ogg', 'tap.m4a', 'tap'])
+def test_a_bank_sound_written_to_another_format_says_to_name_a_wav(tmp_path, name):
+    out = tmp_path / 'takes' / name
+    with pytest.raises(mcp_server.ToolFailure, match=f"cannot write '{name}': this writes a 24-bit WAV, name the file"):
+        mcp_server.tool_sfx_render('tap/finger', str(out))
+    assert not out.parent.exists()
+
+
+@pytest.mark.parametrize('name', ['tap.wav', 'TAP.WAV', 'tap.flac', 'tap.aiff'])
+def test_a_bank_sound_is_written_at_24_bits_where_the_format_holds_them(tmp_path, name):
+    mcp_server.tool_sfx_render('tap/finger', str(tmp_path / name))
+    assert sf.info(str(tmp_path / name)).subtype == 'PCM_24'
 
 
 def test_kit_audition(tmp_path):

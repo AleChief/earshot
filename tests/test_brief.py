@@ -1223,6 +1223,22 @@ def test_a_cue_and_a_purchase_get_the_plain_sound_of_their_job(idx, text, want):
     assert got == want, (text, got)
 
 
+@pytest.mark.parametrize('text,dur', [
+    ('a 2-second whoosh', 2.0), ('a two-second whoosh', 2.0), ('a 20-second loop of rain on a window', 20.0),
+    ('a 300-ms chime', 0.3), ('a 1.5-sec whoosh', 1.5), ('a 3-second-long whoosh', 3.0)])
+def test_a_length_written_with_a_hyphen_is_a_length(text, dur):
+    b = brief.read(text)
+    assert b['dur'] == pytest.approx(dur) and not {'second', 'ms', 'sec'} & set(b['unknown'])
+
+
+def test_a_hyphen_that_makes_no_length():
+    """what a timer runs for is no length of its sound, and a shape of notes stays one"""
+    for text in ('a 5-minute timer', 'a split-second tick', 'a two-tone beep', 'a 2-3-second whoosh'):
+        assert brief.read(text)['dur'] is None, text
+    b = brief.read('a 3-note chime under 2 seconds')
+    assert (b['notes'], b['dur'], b['dur_max']) == (3, None, 2.0)
+
+
 def test_times_a_gap_and_hours():
     """"twice" is two events of one row, "200 ms apart" the gap between events and no length, hours are a length"""
     b = brief.read('a dog barking twice')
