@@ -420,6 +420,22 @@ def rowed(b, sound, events=None):
     return None
 
 
+def spaced(b, sound, perf, dur=None):
+    """what the gap a request names between its events ("three cards landing, 200 ms apart") adds to the render request
+    of a design played as `perf` (performance): for a row of a counted thing the length of that many gaps and the last
+    event's usual ring, unless a length was asked (dur); for a design performed from recordings the gap itself
+    (earshot.sounds.learned.perform); {} when the request names none or plays one event"""
+    from .sounds import registry
+    if not b.get('gap') or not perf or not perf[0]:
+        return {}
+    if len(perf) == 2:
+        return {'gap': float(b['gap'])}
+    if dur or not perf[1]:
+        return {}
+    ring = min(max(registry.get(sound).dur or 0.35, 0.35), 0.6)
+    return {'dur': round(0.02 + (int(perf[1]) - 1) * float(b['gap']) + ring, 3)}
+
+
 def twin(b, sound):
     """the design that plays the action a request names with an action word (brief.acted): the recorded twin of the
     invented design picked when the twin is performed and the invented one is not (lexicon.TWINS, learned.performs;
@@ -752,10 +768,7 @@ def make(want=None, out=None, sound=None, n=1, seed=0, theme=None, listen=False,
     if b.get('dur_max') and 'dur' not in req and (registry.get(pick['id']).dur or 0) > b['dur_max']:
         req['dur'] = b['dur_max']                # "under 150 ms": only shortens a design that is longer
     perf = performance(b, pick['id'], events)
-    if b.get('gap') and perf and len(perf) > 2 and perf[1] and not req.get('dur'):
-        # "three cards landing, 200 ms apart": the row lasts that many gaps and the last event's usual ring
-        ring = min(max(registry.get(pick['id']).dur or 0.35, 0.35), 0.6)
-        req['dur'] = round(0.02 + (int(perf[1]) - 1) * float(b['gap']) + ring, 3)
+    req.update(spaced(b, pick['id'], perf, req.get('dur')))
     n = takes_asked(b, pick['why'], perf, n)
     paths = _paths(out or pick['id'].replace('/', '_') + '.' + (fmt or 'wav'), n, fmt)
     takes, first = [], None
@@ -1075,6 +1088,8 @@ def make_set(spec, out=None, theme=None, fmt=None, seed=0, mono=None, lufs=None,
             b['loop'] = False
         # a thing done in a row is played as `make` plays it ("three knocks, 2 seconds", footsteps, events=4)
         perf = performance(b, d.id, it.get('events')) if it.get('want') or it.get('events') else None
+        req = _request(b, theme)
+        req.update(spaced(b, d.id, perf, req.get('dur')))
         alone = it.get('lufs') is None and top is None and not d.loop and d.kind not in registry.LOUDEST
         level = None if alone else it.get('lufs', (TOP if top is None else top) + WEIGHT.get(d.kind, -4.0))
         k = int(it.get('n') or b['n'] or 1)
@@ -1085,7 +1100,7 @@ def make_set(spec, out=None, theme=None, fmt=None, seed=0, mono=None, lufs=None,
         for j, p in enumerate(paths):
             s = int(it['seed']) + j if it.get('seed') is not None else seed + takes.get(d.id, 0)
             takes[d.id] = takes.get(d.id, 0) + 1
-            y, meta = take(d.id, s, _request(b, theme), lufs=level, perform=perf)
+            y, meta = take(d.id, s, req, lufs=level, perform=perf)
             if meta.get('member'):
                 mine[meta['member']['n']] = meta['member']
             lines.append(None)            # the file's line, written once the set is balanced

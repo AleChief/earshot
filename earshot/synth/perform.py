@@ -232,15 +232,24 @@ def said(p, dur, real, thing=None):
     if p.get('fits', True) or not dur:
         return None
     n, gap, thing = len(p['onsets']), p['gap'], thing or CHIEF.get(p['pattern'], 'event')
+    return f'{n} {thing}s {gap:g} s apart: {real:.2f} s, not the {dur:g} s asked ({_held(p, gap, thing)})'
+
+
+def _held(p, gap, thing):
+    """why the events of the plan p were held at `gap`, the closest or the widest their pattern keeps"""
     if p['pattern'] == 'count':
-        why = 'a countdown keeps one beat a second'
-    elif p.get('lo') and gap <= p['lo']:
-        why = f'{thing}s closer than {gap:g} s would sound over each other'
-    elif gap <= GAPS[p['pattern']][0]:
-        why = f'{thing}s cannot follow closer than {gap:g} s by hand'
-    else:
-        why = f'{thing}s further apart than {gap:g} s are no longer one action'
-    return f'{n} {thing}s {gap:g} s apart: {real:.2f} s, not the {dur:g} s asked ({why})'
+        return 'a countdown keeps one beat a second'
+    if p.get('lo') and gap <= p['lo']:
+        return f'{thing}s closer than {gap:g} s would sound over each other'
+    if gap <= GAPS[p['pattern']][0]:
+        return f'{thing}s cannot follow closer than {gap:g} s by hand'
+    return f'{thing}s further apart than {gap:g} s are no longer one action'
+
+
+def spaced(p, gap, asked):
+    """the plain line for a gap between events that was not played as asked"""
+    thing = CHIEF.get(p['pattern'], 'event')
+    return f"{len(p['onsets'])} {thing}s {gap:g} s apart, not the {asked:g} s asked ({_held(p, gap, thing)})"
 
 
 def sequence(members, n, r, name='walk'):
@@ -276,7 +285,7 @@ def _keys(members, n, r, size, tone):
 
 
 def plan(name, r, members=(0,), events=None, dur=None, usual=None, pace=None, deep=None, spread=1.0, ring=None,
-         lo=None):
+         lo=None, gap=None):
     """the performance of a pattern: {'pattern', 'onsets' (s, the first at LEAD), 'gains' (linear), 'members' (the
     recording of each event), 'nudge' (per event: offsets for the caller's energy, size and bright axes, small),
     'pace' (events per second over the whole)}. events: the number asked for; dur: the length asked for. With
@@ -289,9 +298,11 @@ def plan(name, r, members=(0,), events=None, dur=None, usual=None, pace=None, de
     deep, a deeper key (a space bar) kept for the pauses between words instead of the darkest of `members`; spread,
     how much each key's size, brightness and level differ (1 = a little; more when few recordings stand for a whole
     keyboard, so the same key never comes back the same)
-    lo: the closest gap of a row no hand plays (`own_gap`), in place of the pattern's GAPS limit; kept as 'lo'"""
+    lo: the closest gap of a row no hand plays (`own_gap`), in place of the pattern's GAPS limit; kept as 'lo'
+    gap: the s asked from one event to the next, on average over the whole, in place of the pace"""
     p = PATTERNS[name]
     rate = float(r.uniform(*(pace or p['pace'])))
+    rate = 1.0 / gap if gap else rate
     filled, room = None, None
     if dur and ring is not None and name in GAPS and (events or 2) > 1:
         n, gap, fits = fill(name, events, dur, rate, ring, lo)
@@ -373,7 +384,7 @@ def plan(name, r, members=(0,), events=None, dur=None, usual=None, pace=None, de
     nudge = [{'energy': float(np.clip(d / 12.0, -0.3, 0.3)), 'size': float(s + r.normal(0.0, 0.04)),
               'bright': float(t)} for d, s, t in zip(db, size, tone)]
     span = float(onsets[-1] - onsets[0])
-    if filled and span > 0:              # the human spread kept, the whole stretched so the last lands where planned
+    if (filled or gap) and span > 0:     # the human spread kept, the whole stretched so the last lands where planned
         onsets = LEAD + (onsets - LEAD) * (n - 1) * gap / span
         span = float(onsets[-1] - onsets[0])
     return {'pattern': name, 'onsets': [float(t) for t in onsets], 'gains': [float(10 ** (d / 20)) for d in db],

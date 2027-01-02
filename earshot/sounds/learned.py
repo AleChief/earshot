@@ -335,12 +335,14 @@ def performs(sid):
     return bool(e and (e.get('pattern') or wholes(e)))
 
 
-def perform(sid, seed=0, events=None, peak_db=-1.0, lufs=None, check=True, **request):
+def perform(sid, seed=0, events=None, peak_db=-1.0, lufs=None, check=True, gap=None, **request):
     """a performance of the thing sid (earshot.synth.perform): (y, meta) as registry.render gives a take, with
     meta['performance'] = {'pattern' or 'recording', 'events', 'pace' (events a second), 'recordings' (the member
     of each event, 1-based)}. events: how many (None: the pattern's usual number, or as many as fill `dur`);
     request: the controls of registry.render (dur = the length of the file: the pattern's events are spread over it,
     or played at the closest or widest gap a person keeps, with meta['note'] saying so: earshot.synth.perform.fill).
+    gap: the seconds asked from one event to the next: a pattern of earshot.synth.perform.GAPS is played that far
+    apart (within what a person keeps, and meta['note'] says so) in place of a recording with a timing of its own.
     A recording of the whole action is played when the thing has one and the request asks for neither another number
     of events nor a length more than WHOLE_FIT away from its own; else the pattern sequences the thing's single events,
     each its own take of the engine with a small variation, all in one room and levelled as one sound. A thing with no
@@ -360,13 +362,14 @@ def perform(sid, seed=0, events=None, peak_db=-1.0, lufs=None, check=True, **req
     # request that asks for a close or dry sound (space under 0) hears the recording's own closeness
     far = ({'bright': float(pat['far'])}
            if pat.get('name') == 'walk' and pat.get('far') and c.space >= 0 else None)
+    asked, gap = gap, float(np.clip(gap, *P.GAPS[pat['name']])) if gap and pat.get('name') in P.GAPS else None
     whole = wholes(e)
     walk = order(sid)
     play, p, cut, long = None, {}, None, False
     if whole:
         k = whole[(int(seed) % RETAKE) % len(whole)]
         m = e['members'][k]
-        fits = ((events is None or events == m['events']) and
+        fits = (not gap and (events is None or events == m['events']) and
                 (dur is None or abs(dur / m['dur_s'] - 1.0) <= WHOLE_FIT))
         if fits or not pat:
             if dur and abs(dur / m['dur_s'] - 1.0) > WHOLE_FIT:
@@ -394,7 +397,7 @@ def perform(sid, seed=0, events=None, peak_db=-1.0, lufs=None, check=True, **req
             spread = 2.0
         ring = float(np.clip(np.median([e['members'][k]['dur_s'] for k in walk]), 0.35, 0.6))
         p = P.plan(name, r, members=[i for i in range(len(keys)) if i != deep], events=events, dur=dur,
-                   usual=pat.get('events'), pace=pat.get('pace'), deep=deep, spread=spread, ring=ring)
+                   usual=pat.get('events'), pace=pat.get('pace'), deep=deep, spread=spread, ring=ring, gap=gap)
         parts, own = [], []
         for i, nudge in zip(p['members'], p['nudge']):
             ek, k = keys[i]
@@ -447,6 +450,8 @@ def perform(sid, seed=0, events=None, peak_db=-1.0, lufs=None, check=True, **req
             'peak_dbfs': round(master.true_peak_db(y), 2), 'lufs_max': round(master.loudness(y), 1),
             'member': dict(c.member), 'performance': play}
     note = P.said(p, dur, meta['dur_s']) if p else None
+    if gap and not dur and gap != asked and play['events'] > 1:
+        note = P.spaced(p, gap, asked)
     if cut:
         note = (f"{cut:g} s of a recording of the whole action ({m['dur_s']:.2f} s), its busiest stretch" if long else
                 f"{meta['dur_s']:.2f} s, not the {cut:g} s asked: the longest recording of the whole action is "
