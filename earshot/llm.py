@@ -275,7 +275,8 @@ def context(path, clip, video=None, with_timeline=False, cuts=True):
     got = [f'{label} {m[k]}{unit}' for label, k, unit in MEASURED if k in m]
     if got:
         lines.append('Measured by earshot (exact; use these, never estimate loudness): ' + ', '.join(got) + '.')
-    vid = video or (path if os.path.splitext(path)[1].lower() in audio.VIDEO_EXTS else None)
+    own = os.path.splitext(path)[1].lower() in audio.VIDEO_EXTS and audio.probe(path).get('has_video')
+    vid = video or (path if own else None)          # a .webm or an .mp4 may hold nothing but sound
     notes = []
     if with_timeline:
         try:

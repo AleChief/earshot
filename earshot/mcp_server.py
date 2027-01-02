@@ -447,7 +447,7 @@ def tool_timeline(path: Path, video: Video = None,
     file the picture is read from the same file unless video= is given."""
     p = _file(path)
     _detail(detail)
-    vid = _opt_file(video, 'video') or (p if os.path.splitext(p)[1].lower() in audio.VIDEO_EXTS else None)
+    vid = _opt_file(video, 'video')       # none: timeline reads the picture of the file itself when it has one
     return _run('timeline', dict(path=p, video=vid, cues=_cues(cues), start=start, end=end, detail=detail), full)
 
 
@@ -465,7 +465,7 @@ def tool_sheet(path: Path, video: Video = None, cues: Cues = None, start: Start 
     images: structure, density, gaps and sync at a glance; zoom with start/end, confirm details with timeline."""
     p = _file(path)
     _detail(detail)
-    vid = _opt_file(video, 'video') or (p if os.path.splitext(p)[1].lower() in audio.VIDEO_EXTS else None)
+    vid = _opt_file(video, 'video')       # none: timeline reads the picture of the file itself when it has one
     if out_png:
         out = os.path.abspath(os.path.expanduser(out_png))
     else:
